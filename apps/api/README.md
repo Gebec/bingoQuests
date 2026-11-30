@@ -18,11 +18,13 @@ See the root [`CONTEXT.md`](../../CONTEXT.md) for domain vocabulary and [`.scrat
 apps/api/
   supabase/
     migrations/     — schema + RLS as versioned SQL migrations (Supabase CLI)
-    functions/       — Edge Functions for server-side operations (launch, state transitions, notifications)
+    functions/       — Edge Functions, if any server-side operation ends up needing one
   src/
     domain/          — pure game domain logic + its test suite
   ...
 ```
+
+Server-side operations that are pure reads/writes against RLS-protected tables are implemented as Postgres functions (RPC via `supabase-js`'s `.rpc()`), not Edge Functions — see **Teams** below for why. `supabase/functions/` stays reserved for anything that genuinely needs an external call or a non-SQL runtime (e.g. dispatching a push notification).
 
 ## Data model (logical)
 
@@ -52,6 +54,15 @@ Provider config lives in `supabase/config.toml` (`[auth.external.google]`, `[aut
 ### Session persistence (frontend, tracked separately)
 
 The client must initialise the Supabase JS client with an `AsyncStorage`-backed storage adapter so sessions survive app restarts. `apps/app` has no code yet (see its README), so this is deferred to whichever ticket scaffolds the Expo app — that ticket must wire this up.
+
+## Teams
+
+Create/join/list/get are implemented as Postgres functions in the `add_teams_operations` migration, called via `supabase.rpc(...)`: `create_team`, `join_team_by_invite_code`, `list_my_teams`, `get_team_by_id`. Chosen over Supabase Edge Functions — confirmed with the user — because none of these operations need anything beyond SQL/RLS, and it avoids standing up a second runtime (Deno) and test strategy before any operation actually needs one; see [ADR 0001](../../docs/adr/0001-teams-operations-as-postgres-rpc.md) and [`.scratch/bingoquest-app/issues/04-teams-api.md`](../../.scratch/bingoquest-app/issues/04-teams-api.md) for the full reasoning.
+
+- Invite codes are 4 alphanumeric chars + `-` + 4 alphanumeric chars (e.g. `BQST-4X7K`), matching `CONTEXT.md` and the ticket's own example — the ticket's prose ("4 uppercase alpha chars") contradicted both and was treated as the error. Uniqueness on `invite_code` is a case-insensitive unique index (`upper(invite_code)`), matching the case-insensitive lookup in `join_team_by_invite_code` — this superseded ticket 01's plain `unique` constraint, which didn't guarantee what that lookup assumes.
+- `create_team` and `join_team_by_invite_code` are `SECURITY DEFINER` (each only ever writes a row scoped to `auth.uid()`, so this isn't a privilege escalation): `create_team` needs it because Postgres filters an `INSERT ... RETURNING` through the table's SELECT policy, and the leader isn't a Team member yet at that exact instant (the membership insert is the next statement); `join_team_by_invite_code` needs it to look up a Team by code before the caller is a member. `list_my_teams` and `get_team_by_id` are plain `SECURITY INVOKER`, so RLS is what actually enforces "members only" for those two.
+- The `teams_select` RLS policy from the schema migration (01) was tightened from "any authenticated user" to "members only" in this ticket, now that the join flow no longer depends on it — see the `add_teams_operations` migration for details.
+- Tested against a local Supabase instance with real signed-up users calling the RPCs over HTTP (not as the Postgres superuser), the same way issues 01/02 were verified — this is genuinely integration behavior (RLS, a real unique-constraint collision retry), not something a pure-function Vitest suite can exercise.
 
 ## Notifications
 
