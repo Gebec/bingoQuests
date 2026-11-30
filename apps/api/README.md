@@ -59,7 +59,21 @@ Delivered via Expo Notifications (wraps APNs/FCM): Game goes active, any Member 
 
 ## Testing
 
-The Game Domain Logic module (`generateBoardLayout`, `detectBingos`, `calculateScore`, `getGameState`) must be fully unit tested — see [`.scratch/bingoquest-app/issues/03-game-domain-logic.md`](../../.scratch/bingoquest-app/issues/03-game-domain-logic.md) for required cases. No UI or network tests in v1; API/integration tests are deferred until the domain logic is stable.
+The Game Domain Logic module (`generateBoardLayout`, `detectBingos`, `calculateScore`, `getGameState`) lives in [`src/domain/game.ts`](./src/domain/game.ts) and is fully unit tested in `src/domain/game.test.ts` — see [`.scratch/bingoquest-app/issues/03-game-domain-logic.md`](../../.scratch/bingoquest-app/issues/03-game-domain-logic.md) for the required cases. No UI or network tests in v1; API/integration tests are deferred until the domain logic is stable.
+
+Tests run on [Vitest](https://vitest.dev):
+
+```bash
+npm test          # run the suite once
+npm run test:watch
+npm run test:coverage  # enforces 100% coverage of src/ (fails below threshold)
+npm run typecheck
+```
+
+Two notes on the domain module's interface, both resolving ambiguities in the spec:
+
+- `generateBoardLayout` takes an optional `random` function (defaults to `Math.random`) so callers can inject a seeded generator — that is what makes the shuffle reproducible in tests. It throws if `taskCount` exceeds the Board's Cell count, rather than silently dropping Tasks.
+- `getGameState` takes `boardGenerated` alongside the dates, matching `CONTEXT.md`'s own wording for the Draft → Ready transition ("board generated"). Draft is not date-derivable (a Draft Game still has a start date, and the schema has `start_date NOT NULL`), so the caller supplies this directly — it's derivable from whether the Game's Tasks have board positions assigned. Start date is inclusive, end date exclusive; `CONTEXT.md`'s Game States section is worded to match.
 
 ## Out of scope (v1)
 

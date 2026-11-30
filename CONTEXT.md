@@ -39,8 +39,8 @@ A team-based competitive bingo game where players complete real-world tasks (spo
 
 1. **Draft** — Leader is adding Tasks. Board not yet generated.
 2. **Ready** — All Tasks added, board generated. Awaiting start date. Board visibility depends on Leader's setting.
-3. **Active** — Between start date and end date. Members can submit Completions.
-4. **Ended** — End date has passed. No new Completions. Winner declared.
+3. **Active** — From the start date (inclusive) until the end date (exclusive). Members can submit Completions.
+4. **Ended** — At or after the end date. No new Completions. Winner declared.
 
 ---
 

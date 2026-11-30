@@ -1,11 +1,19 @@
 {
   "name": "@bingoquests/api",
   "private": true,
+  "type": "module",
   "scripts": {
     "migrate": "supabase db push",
-    "config:push": "supabase config push"
+    "config:push": "supabase config push",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage"
   },
   "devDependencies": {
-    "supabase": "^2.118.0"
+    "@vitest/coverage-v8": "^5.1.2",
+    "supabase": "^2.118.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
   }
 }
