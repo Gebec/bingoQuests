@@ -2,7 +2,8 @@
   "name": "@bingoquests/api",
   "private": true,
   "scripts": {
-    "migrate": "supabase db push"
+    "migrate": "supabase db push",
+    "config:push": "supabase config push"
   },
   "devDependencies": {
     "supabase": "^2.118.0"

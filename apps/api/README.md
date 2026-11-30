@@ -37,6 +37,22 @@ apps/api/
 
 `draft → ready` (Leader fills all Task slots and confirms launch) → `active` (start date arrives) → `ended` (end date passes). Completions can only be created while a Game is `active`.
 
+## Auth
+
+New users can sign up/in with Google, Apple, or email + password (Supabase Auth). On first sign-in, a database trigger (`handle_new_user`, in the `add_profile_creation_trigger` migration) fires on `auth.users` insert and creates the matching `profiles` row — display name and avatar are pulled from `raw_user_meta_data` (falling back to the email's local part when a provider doesn't supply a name), and the insert is `ON CONFLICT (id) DO NOTHING` so it can never create a duplicate.
+
+### OAuth provider setup
+
+Provider config lives in `supabase/config.toml` (`[auth.external.google]`, `[auth.external.apple]`) and reads secrets from environment variables — copy `.env.example` to `.env` and fill it in, then run `npm run config:push` (`supabase config push`) to sync it to the linked hosted project. `.env` is gitignored; never commit real credentials.
+
+- **Google**: create an OAuth 2.0 Client ID in [Google Cloud Console](https://console.cloud.google.com/apis/credentials) (APIs & Services → Credentials). Add the Supabase project's callback URL (`https://<project-ref>.supabase.co/auth/v1/callback`) as an authorized redirect URI. Set `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` / `_SECRET`.
+- **Apple**: register a Services ID for "Sign in with Apple" in the [Apple Developer portal](https://developer.apple.com/account/resources/identifiers/list/serviceId), associate it with the app's bundle ID, and add the same Supabase callback URL as a return URL. Generate a private key (.p8) for the Services ID, note its Team ID and Key ID, then generate the `secret` as a JWT signed with that key (Apple's documented ES256 client-secret format — see [Supabase's Apple guide](https://supabase.com/docs/guides/auth/social-login/auth-apple)). Set `SUPABASE_AUTH_EXTERNAL_APPLE_CLIENT_ID` / `_SECRET`. Apple caps the secret's validity at 6 months, so it must be regenerated and re-pushed periodically.
+- Email/password is enabled by default; `minimum_password_length` is set to 8 in `config.toml`.
+
+### Session persistence (frontend, tracked separately)
+
+The client must initialise the Supabase JS client with an `AsyncStorage`-backed storage adapter so sessions survive app restarts. `apps/app` has no code yet (see its README), so this is deferred to whichever ticket scaffolds the Expo app — that ticket must wire this up.
+
 ## Notifications
 
 Delivered via Expo Notifications (wraps APNs/FCM): Game goes active, any Member scores a Bingo, 24h before a Game ends, Leader publishes the Board, new Member joins a Team.
