@@ -10,7 +10,7 @@ See the root [`CONTEXT.md`](../../CONTEXT.md) for domain vocabulary and [`.scrat
 - **Auth** — Google Sign-In, Apple Sign-In, and email + password, via Supabase Auth.
 - **Game domain logic** — the pure, I/O-free rule functions (`generateBoardLayout`, `detectBingos`, `calculateScore`, `getGameState`) that both this app and the frontend depend on. No database or network calls; this is the primary test seam for the whole project.
 - **Server-side operations** — Team creation/invite/join, Board shuffle preview + Game launch (Draft → Ready), Game state transitions (Ready → Active → Ended), Completions, Leaderboard, and push notification dispatch.
-- **Storage** — Completion photos, uploaded to Supabase Storage and referenced by URL.
+- **Storage** — Completion photos, uploaded to Supabase Storage and referenced by path; read back as freshly-signed URLs.
 
 ## Expected layout
 
@@ -18,13 +18,13 @@ See the root [`CONTEXT.md`](../../CONTEXT.md) for domain vocabulary and [`.scrat
 apps/api/
   supabase/
     migrations/     — schema + RLS as versioned SQL migrations (Supabase CLI)
-    functions/       — Edge Functions, if any server-side operation ends up needing one
+    functions/       — Edge Functions, for the rare operation that needs one
   src/
     domain/          — pure game domain logic + its test suite
   ...
 ```
 
-Server-side operations that are pure reads/writes against RLS-protected tables are implemented as Postgres functions (RPC via `supabase-js`'s `.rpc()`), not Edge Functions — see **Teams** below for why. `supabase/functions/` stays reserved for anything that genuinely needs an external call or a non-SQL runtime (e.g. dispatching a push notification).
+Server-side operations that are pure reads/writes against RLS-protected tables are implemented as Postgres functions (RPC via `supabase-js`'s `.rpc()`), not Edge Functions — see **Teams** below for why. `supabase/functions/` stays reserved for anything that genuinely needs an external call or a non-SQL runtime — as of ticket 09's `list-completions` (see **Completion photo storage** below), the first operation that actually does.
 
 ## Data model (logical)
 
@@ -33,7 +33,7 @@ Server-side operations that are pure reads/writes against RLS-protected tables a
 - `TeamMembership` — team id, user id, joined at
 - `Game` — id, team id, name, board size, start date, end date, board visibility toggle, state (`draft` \| `ready` \| `active` \| `ended`)
 - `Task` — id, game id, text, board position (row, col) — null until launch
-- `Completion` — id, game id, task id, member id, completed at, optional photo URL, optional note text
+- `Completion` — id, game id, task id, member id, completed at, optional photo (stored as a Storage path, read back as a signed URL), optional note text
 
 ## Game state machine
 
@@ -103,6 +103,18 @@ Implemented in the `add_completions_api` migration: `submit_completion`, plus `b
 - `submit_completion(_game_id, _task_id, _completed_at, _note, _photo_url)` always writes `member_id = auth.uid()` — never a parameter — so "submit on behalf of another Member" has no path through this function at all; a direct REST insert is still the RLS tightening below's job. It gives friendlier errors than bare RLS for a non-`active` Game and a duplicate `(task_id, member_id)` ("You have already completed this Task"), same reasoning as tickets 05/06's own mutation functions. Newly-achieved Bingos are found by calling `detect_member_bingo_lines` once before the insert and once after, then diffing — exactly what `detectBingos`'s own doc comment in `game.ts` prescribes ("there is no notion of 'newly' vs 'already' detected inside this module"; that's the caller's job). Score is never stored — derived on every call, per the ticket's own "Scoring note".
 - `completions_insert_own` RLS (tickets 01, tightened again in 07 for the active-state gate) is tightened a second time here to also require Team membership of the Game's Team — a pre-existing gap from ticket 01 that `submit_completion` itself was never exposed to (a non-member's Game lookup is already hidden by `games_select_team_member` RLS, so it never reaches the insert) but a direct REST insert was: an outsider could otherwise attach a Completion to any `active` Game id they could guess, corrupting exactly the "Team members can read all Completions ... to see each other's progress" guarantee this ticket depends on.
 - Verified against a local Supabase instance with real signed-up Leader/Member/outsider users over HTTP: a full 3×3 playthrough (progressive score 1 → 2 → 6 → … → 38, matching 9 Cells + 8 Bingo lines × 3 + a 5-point Blackout) confirmed the score math and that `new_bingo_lines` reports only lines completed by *that* submission (e.g. the already-complete anti-diagonal correctly excluded from the final cell's diff); also confirmed the non-active rejection, the duplicate-completion rejection, two Members scoring independently on the same board, an outsider rejected both through `submit_completion` ("Game not found") and via direct REST (`403`), a Member blocked from inserting on another Member's behalf, Team-wide read access, outsider read rejection, and a past `completed_at` being accepted.
+
+## Completion photo storage
+
+Implemented in the `add_completion_photo_storage` migration (a private Storage bucket + RLS + one Postgres function) plus this project's first Edge Function, `list-completions`.
+
+- The `completion-photos` bucket is private (`public = false`) with `file_size_limit = 10 MiB` and `allowed_mime_types = ['image/jpeg', 'image/png']` set directly on the bucket — the Storage service enforces both on every upload, so neither constraint needed any application code.
+- There's no custom "request a signed upload URL" function: objects always live at `{member_id}/{completion_id}/photo`, a path the client can already compute itself (it has both from auth and from `submit_completion`, ticket 08), so it calls Storage's own `createSignedUploadUrl` directly. The `completion_photos_insert_own` storage RLS policy — own `member_id` prefix *and* that the `completion_id` segment names a Completion this Member actually owns, not just a plausible-looking path — is what "the backend validates the caller owns the Completion" actually reduces to here; same for `completion_photos_select_team_member`, gated through `completions` → `games` → `is_team_member` (ticket 01) rather than the path's own `member_id` segment, so any Team member can read any Completion's photo, not just their own.
+- `set_completion_photo(_completion_id)` is the one piece Storage RLS can't do alone: it confirms a real uploaded object exists at the *exact* expected path (derived from `auth.uid()` + `_completion_id`, never a caller-supplied path — accepting an arbitrary path would let a Member link someone else's already-uploaded photo to their own Completion) before writing `completions.photo_url`, which is what keeps "`photo_url` is null until a photo is successfully uploaded" true by construction. It's `SECURITY DEFINER`: ticket 01 never gave `completions` an UPDATE policy at all (only INSERT/SELECT), so a `SECURITY INVOKER` UPDATE here would silently affect zero rows under RLS's default-deny — caught by testing this end-to-end (the function returned a success payload while the row stayed unchanged) before switching to DEFINER, which is safe only because the ownership check right above it already fully constrains the write before DEFINER's elevated privilege is used at all.
+- `photo_url` stores the raw Storage path, not a URL (the column name predates this ticket) — the bucket is private, so per the ticket's own "Read access" section, a real usable URL is a signed one minted fresh on every read, which can't be done in SQL at all (no network call from Postgres). This is also why ticket 08's "List Completions for a Game" and "Get My Completions for a Game" — plain REST reads at the time, needing no new code — are superseded here by `list-completions`, an Edge Function covering both (plus looking up a single Completion, via an optional `completion_id`) that resolves each row's `photo_url` to a signed URL before returning it, rather than the raw path a plain REST read would have to return. It forwards the caller's own `Authorization` header to every Supabase client call it makes, so `completions_select_team_member` and `completion_photos_select_team_member` RLS are what actually enforce visibility — the function carries no authorization logic of its own to drift out of sync with those policies.
+- `list-completions` is this app's first Edge Function, exactly the case ADR 0001 reserves `supabase/functions/` for ("anything that genuinely needs an external call or a non-SQL runtime") — signing a Storage URL is a real call to the Storage service's own signing endpoint, not expressible in SQL.
+- A genuinely subtle SQL bug surfaced only by live testing, worth calling out: the `completion_photos_select_team_member` policy's `exists` subquery joins `games`, which has its own `name` column — an unqualified `name` inside `storage.foldername(name)` silently resolved to `games.name` instead of the outer `storage.objects.name`, with no ambiguity error, since Postgres prefers an inner FROM-clause column over a correlated outer reference. A bare `select * from storage.objects` returned zero rows for every user, including the object's own owner, until `objects.name` was qualified explicitly. Both this bucket's policies now qualify it, even in the INSERT policy where it isn't currently ambiguous, as a guard against the same mistake if that policy is ever extended to join another `name`-having table.
+- Verified against a local Supabase instance (database, Storage, and the Edge Function together) with real signed-up Leader/Member/outsider users over HTTP: upload to one's own path, link via `set_completion_photo`, sign and fetch the photo as a teammate with the downloaded bytes matching the upload, a rejected upload to another Member's path, a rejected oversized (>10 MB) and wrong-mime-type (`text/plain`) upload, an outsider rejected on both the signed-URL request and a raw Storage read, and `photo_url` staying `null` until `set_completion_photo` actually confirmed the upload.
 
 ## Notifications
 
