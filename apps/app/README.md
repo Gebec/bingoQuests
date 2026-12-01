@@ -19,6 +19,8 @@ See the root [`CONTEXT.md`](../../CONTEXT.md) for domain vocabulary and [`.scrat
 
 Board generation, Bingo detection, scoring, and game-state derivation are pure, I/O-free functions shared with the backend (see [`apps/api/README.md`](../api/README.md)). The client uses them for instant local feedback (e.g. shuffle preview, Bingo celebration); the server is the source of truth on write.
 
+The server's `games.state` is authoritative but lags real time by up to 5 minutes (a `pg_cron` job advances it — see [`apps/api/README.md`](../api/README.md#game-state-transitions-ready--active--ended)). Per ticket 07, when this app loads a Game it should call `getGameState(game, now)` locally and, if that disagrees with the fetched `games.state`, re-fetch the Game to pick up the authoritative value — not implemented yet since this app has no code, deferred to whichever ticket scaffolds it.
+
 ## Visual identity
 
 - **Tone**: energetic, adventurous, social — a mobile game, not a productivity app.
