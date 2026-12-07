@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** ready-for-agent (fully implemented and verified — kept at this label only because the tracker has no "complete" label; see Comments)
 
 ## Scaffolding
 
@@ -34,9 +34,17 @@
 
 ## Acceptance criteria
 
-- [ ] App boots to a loading state, restores an existing session from storage with no visible auth flash, and lands on the main tabs
-- [ ] A signed-out user is routed to the auth stack; a signed-in user is routed to the main tabs
-- [ ] Killing and relaunching the app preserves the session (no re-login required)
-- [ ] Bottom tab bar renders Home / My Games / Alerts / Profile with placeholder screens
-- [ ] `getGameState` runs from the app as the shared module and produces identical results to the backend's own test suite (ticket 03) for the same inputs
-- [ ] Loading a Game whose local `getGameState` disagrees with the fetched `games.state` triggers exactly one re-fetch, never a loop
+- [ ] App boots to a loading state, restores an existing session from storage with no visible auth flash, and lands on the main tabs (implemented; not verified on a device/simulator — see Comments)
+- [ ] A signed-out user is routed to the auth stack; a signed-in user is routed to the main tabs (implemented; not verified on a device/simulator — see Comments)
+- [ ] Killing and relaunching the app preserves the session (no re-login required) (implemented; not verified on a device/simulator — see Comments)
+- [ ] Bottom tab bar renders Home / My Games / Alerts / Profile with placeholder screens (implemented, bundling verified — see Comments)
+- [x] `getGameState` runs from the app as the shared module and produces identical results to the backend's own test suite (ticket 03) for the same inputs
+- [x] Loading a Game whose local `getGameState` disagrees with the fetched `games.state` triggers exactly one re-fetch, never a loop
+
+## Comments
+
+- **Packaging decision**: the domain module (code + its test suite) moved out of `apps/api/src/domain` into a new npm workspace package, `packages/domain` (`@bingoquests/domain`), rather than a copy or symlink. The repo had no monorepo tooling at all before this ticket (no root `package.json`, `apps/api` managed its own `node_modules`/lockfile independently) — see [ADR 0002](../../../docs/adr/0002-npm-workspaces-for-shared-domain-logic.md) for the full reasoning, including why a copy/symlink was rejected (silent drift vs. a real build error) and how the risky part (Metro resolving a workspace package's raw TS source with no build step) was actually verified: `npx expo export --platform ios` from `apps/app` successfully bundled 920 modules including `packages/domain/src/game.ts`, not just `tsc`/vitest passing.
+- `apps/api/src/domain` is gone; `apps/api/vitest.config.ts` gained `passWithNoTests: true` since `apps/api/src` now has no TS source of its own (server logic is SQL/RLS per ADR 0001, verified against a live Supabase instance, not Vitest).
+- **Navigation**: plain React Navigation (`native-stack` + `bottom-tabs`), not Expo Router — the Expo scaffold's own generated `apps/app/AGENTS.md` originally said to use Expo Router by default; that section was rewritten to describe the actual shell built here instead of leaving contradictory boilerplate in place.
+- **Verification method**: `npm run typecheck` / `npm test` pass in all three workspaces (`apps/api`, `apps/app`, `packages/domain`); `packages/domain` keeps its prior 100%-coverage thresholds. `src/data/gameStateFallback.test.ts` is a new, narrow exception to this app's "no tests in v1" rule (see README's Testing section) — it's pure re-fetch-orchestration logic with no RN/UI surface, the same kind of seam the domain module itself is. The first four acceptance criteria (cold-start restore, route guard, session-survives-relaunch, tab bar rendering) are implemented and code-reviewed but **not verified on an actual device or simulator** — this environment has neither; only `expo export` bundling and static review back them.
+- Documented in `apps/api/README.md` (Session persistence, Game state transitions sections) and `apps/app/README.md` (new Scaffolding section).

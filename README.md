@@ -10,11 +10,17 @@ See [`CONTEXT.md`](./CONTEXT.md) for the domain glossary, scoring rules, and key
 apps/
   api/   — Backend (Supabase: schema, RLS, Edge Functions, migrations)
   app/   — Frontend (React Native / Expo app)
+packages/
+  domain/  — Shared domain logic (board generation, Bingo detection, scoring, game state), used by both apps
 docs/
   agents/  — conventions for AI agents working in this repo (issue tracker, triage labels, domain docs)
+  adr/     — architectural decisions (see ADR-0002 for why this is an npm workspace)
 .scratch/
   bingoquest-app/  — feature spec and implementation issues (local issue tracker)
 ```
+
+This is an npm workspace (`npm install` at the repo root installs for every
+app and package).
 
 Each app has its own README with setup and development instructions:
 
@@ -25,7 +31,7 @@ Each app has its own README with setup and development instructions:
 
 - **Backend**: [Supabase](https://supabase.com) — Postgres, Auth, Storage, Realtime, Edge Functions.
 - **Frontend**: React Native via [Expo](https://expo.dev), targeting iOS and Android.
-- **Shared domain logic**: pure, I/O-free game rules (board generation, Bingo detection, scoring, game state) — the primary test seam, used by both client and server.
+- **Shared domain logic**: pure, I/O-free game rules (board generation, Bingo detection, scoring, game state) in [`packages/domain`](./packages/domain) — the primary test seam, used by both client and server.
 
 ## Where work is tracked
 

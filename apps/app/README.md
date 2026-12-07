@@ -15,11 +15,19 @@ See the root [`CONTEXT.md`](../../CONTEXT.md) for domain vocabulary and [`.scrat
 - **Notifications** — push notifications for Game start, any Bingo scored, 24h-before-end, Board published, new Member joined.
 - **Home & navigation** — active-Games carousel, bottom tab bar (Home, My Games, Alerts, Profile), Profile screen.
 
+## Scaffolding (ticket 12)
+
+- `src/lib/supabase.ts` — the Supabase JS client, configured with an `AsyncStorage`-backed storage adapter, `persistSession: true`, `autoRefreshToken: true`, `detectSessionInUrl: false` (there's no URL bar in RN to parse a session out of).
+- `src/auth/SessionProvider.tsx` — restores the persisted session before the first screen renders (`src/screens/LoadingScreen.tsx` covers the gap) and re-evaluates on every `supabase.auth.onAuthStateChange` event.
+- `src/navigation/` — `RootNavigator` is the route guard (no session → `AuthStack`, valid session → `MainTabs`); `MainTabs` is the bottom tab navigator (Home, My Games, Alerts, Profile — placeholder screens in `src/screens/main/`, built out in tickets 15/20/22); `AuthStack` holds Sign In / Sign Up placeholders, built out in ticket 13.
+- `metro.config.js` — points Metro at the workspace root so it can resolve `@bingoquests/domain` (see **Shared domain logic** below).
+- `.env.example` — copy to `.env` (gitignored) and fill in `EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_SUPABASE_ANON_KEY` from a local `supabase status` (run from `apps/api`).
+
 ## Shared domain logic
 
-Board generation, Bingo detection, scoring, and game-state derivation are pure, I/O-free functions shared with the backend (see [`apps/api/README.md`](../api/README.md)). The client uses them for instant local feedback (e.g. shuffle preview, Bingo celebration); the server is the source of truth on write.
+Board generation, Bingo detection, scoring, and game-state derivation are pure, I/O-free functions in [`packages/domain`](../../packages/domain) (`@bingoquests/domain`), an npm workspace package shared with the backend — see [ADR 0002](../../docs/adr/0002-npm-workspaces-for-shared-domain-logic.md) for why this is a workspace package rather than a copy or symlink, and [`apps/api/README.md`](../api/README.md) for the backend's own (SQL-ported) mirror of this logic. The client uses them for instant local feedback (e.g. shuffle preview, Bingo celebration); the server is the source of truth on write.
 
-The server's `games.state` is authoritative but lags real time by up to 5 minutes (a `pg_cron` job advances it — see [`apps/api/README.md`](../api/README.md#game-state-transitions-ready--active--ended)). Per ticket 07, when this app loads a Game it should call `getGameState(game, now)` locally and, if that disagrees with the fetched `games.state`, re-fetch the Game to pick up the authoritative value — not implemented yet since this app has no code, deferred to whichever ticket scaffolds it.
+The server's `games.state` is authoritative but lags real time by up to 5 minutes (a `pg_cron` job advances it — see [`apps/api/README.md`](../api/README.md#game-state-transitions-ready--active--ended)). Per ticket 07, when this app loads a Game it calls `getGameState(game, now)` locally and, if that disagrees with the fetched `games.state`, re-fetches the Game once to pick up the authoritative value — implemented in `src/data/gameStateFallback.ts`.
 
 ## Visual identity
 
@@ -30,7 +38,7 @@ The server's `games.state` is authoritative but lags real time by up to 5 minute
 
 ## Testing
 
-No UI or network/component tests in v1 — deferred until backend and domain logic are stable. See [`apps/api/README.md`](../api/README.md#testing) for the shared domain logic test suite this app also relies on.
+No UI or network/component tests in v1 — deferred until backend and domain logic are stable. The one exception is non-UI data-loading logic, such as `src/data/gameStateFallback.test.ts` (`npm test -w apps/app`, vitest). See [`packages/domain`](../../packages/domain) for the shared domain logic test suite this app also relies on.
 
 ## Out of scope (v1)
 
