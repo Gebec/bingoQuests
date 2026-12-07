@@ -2,7 +2,7 @@
 
 Frontend for BingoQuests, a React Native app built with [Expo](https://expo.dev), targeting iOS ands Android from a single codebase.
 
-See the root [`CONTEXT.md`](../../CONTEXT.md) for domain vocabulary and [`.scratch/bingoquest-app/spec.md`](../../.scratch/bingoquest-app/spec.md) for the full spec and user stories. The [Lovable prototype](https://id-preview--2dbdaef1-cd12-4f25-84be-b30b03a68711.lovable.app/) is the visual reference for every screen (use "Sign in with Email" to bypass auth).
+See the root [`CONTEXT.md`](../../CONTEXT.md) for domain vocabulary and [`.scratch/bingoquest-app/spec.md`](../../.scratch/bingoquest-app/spec.md) for the full spec and user stories. The [Lovable prototype](https://id-preview--2dbdaef1-cd12-4f25-84be-b30b03a68711.lovable.app/) is the visual reference for every screen (use "Sign in with Email" to bypass auth). Implementation tickets for this app are tracked in [`.scratch/bingoquest-app/issues/`](../../.scratch/bingoquest-app/issues/) (tickets 12+ — tickets 01–11 are the backend, `apps/api`).
 
 ## Responsibilities
 
