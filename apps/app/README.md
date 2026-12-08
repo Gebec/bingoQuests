@@ -19,9 +19,18 @@ See the root [`CONTEXT.md`](../../CONTEXT.md) for domain vocabulary and [`.scrat
 
 - `src/lib/supabase.ts` — the Supabase JS client, configured with an `AsyncStorage`-backed storage adapter, `persistSession: true`, `autoRefreshToken: true`, `detectSessionInUrl: false` (there's no URL bar in RN to parse a session out of).
 - `src/auth/SessionProvider.tsx` — restores the persisted session before the first screen renders (`src/screens/LoadingScreen.tsx` covers the gap) and re-evaluates on every `supabase.auth.onAuthStateChange` event.
-- `src/navigation/` — `RootNavigator` is the route guard (no session → `AuthStack`, valid session → `MainTabs`); `MainTabs` is the bottom tab navigator (Home, My Games, Alerts, Profile — placeholder screens in `src/screens/main/`, built out in tickets 15/20/22); `AuthStack` holds Sign In / Sign Up placeholders, built out in ticket 13.
+- `src/navigation/` — `RootNavigator` is the route guard (no session → `AuthStack`, valid session → `MainTabs`); `MainTabs` is the bottom tab navigator (Home, My Games, Alerts, Profile — placeholder screens in `src/screens/main/`, built out in tickets 15/20/22); `AuthStack` holds Welcome (Google/Apple/email entry points), Sign In, and Sign Up (ticket 13).
 - `metro.config.js` — points Metro at the workspace root so it can resolve `@bingoquests/domain` (see **Shared domain logic** below).
 - `.env.example` — copy to `.env` (gitignored) and fill in `EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_SUPABASE_ANON_KEY` from a local `supabase status` (run from `apps/api`).
+
+## Authentication (ticket 13)
+
+- `src/screens/auth/` — `WelcomeScreen` (Google/Apple/email entry points), `SignInScreen`, `SignUpScreen`, all against the real Supabase Auth client. Every method surfaces a specific inline error via `src/auth/authErrors.ts` (`getAuthErrorMessage`) rather than failing silently.
+- `src/auth/googleSignIn.ts` — Google's generic web-based OAuth flow (`supabase.auth.signInWithOAuth`), since there's no Expo-native Google module: opens the consent page with `expo-web-browser`'s `openAuthSessionAsync` and recovers the session from the `expo-auth-session`-generated deep-link redirect.
+- `src/auth/appleSignIn.ts` — Apple's native `expo-apple-authentication` credential flow (no browser involved), exchanged for a Supabase session via `signInWithIdToken`. Apple only returns the user's name on their very first authorization, so it's captured then and saved with `updateUser`.
+- Both OAuth providers are wired up end-to-end in app code now and will complete once ticket 02's real Google/Apple credentials land in the Supabase project; email + password is fully functional today.
+- `app.json` gained `scheme` (OAuth deep-link redirect target), `ios.usesAppleSignIn`, and the `expo-web-browser` / `expo-apple-authentication` config plugins.
+- `expo-apple-authentication` has native code, so (per `AGENTS.md`'s Rules section) testing Apple sign-in on a device needs a development build (`npx expo run:ios`) - Expo Go doesn't bundle it.
 
 ## Shared domain logic
 

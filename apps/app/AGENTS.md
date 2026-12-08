@@ -28,7 +28,7 @@ Run lint and typecheck before declaring any task done.
 This project uses **React Navigation** directly (`@react-navigation/native-stack` + `/bottom-tabs`), not Expo Router — a deliberate choice made scaffolding this app (ticket 12), not the Expo-wide default this section originally assumed. The navigation shell is in `src/navigation/`:
 
 - `RootNavigator` is the auth route guard: no session → `AuthStack`, valid session → `MainTabs`. It re-evaluates on every `supabase.auth.onAuthStateChange` event via `useSession()` (`src/auth/SessionProvider.tsx`), not just on mount.
-- `AuthStack` (`native-stack`) holds Sign In / Sign Up.
+- `AuthStack` (`native-stack`) holds Welcome (Google/Apple/email entry points) / Sign In / Sign Up.
 - `MainTabs` (`bottom-tabs`) holds Home, My Games, Alerts, Profile.
 
 Add new screens as components under `src/screens/`, registered in whichever of these navigators they belong to — not as files under an `app/` directory.
