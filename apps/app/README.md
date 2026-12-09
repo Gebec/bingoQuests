@@ -31,6 +31,7 @@ See the root [`CONTEXT.md`](../../CONTEXT.md) for domain vocabulary and [`.scrat
 - Both OAuth providers are wired up end-to-end in app code now and will complete once ticket 02's real Google/Apple credentials land in the Supabase project; email + password is fully functional today.
 - `app.json` gained `scheme` (OAuth deep-link redirect target), `ios.usesAppleSignIn`, and the `expo-web-browser` / `expo-apple-authentication` config plugins.
 - `expo-apple-authentication` has native code, so (per `AGENTS.md`'s Rules section) testing Apple sign-in on a device needs a development build (`npx expo run:ios`) - Expo Go doesn't bundle it.
+- `WelcomeScreen` reproduces the Lovable prototype's actual layout (wordmark, hero graphic, headline/tagline copy, button styling) rather than approximating it - colors, fonts, spacing, and the icon set were read directly from the prototype's rendered CSS/DOM, not guessed from the screenshot. `SignInScreen`/`SignUpScreen` have no prototype screens to match (its own "Sign in with Email" bypasses auth), so they reuse the same type scale, palette, and button/input treatment the Welcome screen established instead.
 
 ## Shared domain logic
 
@@ -41,8 +42,9 @@ The server's `games.state` is authoritative but lags real time by up to 5 minute
 ## Visual identity
 
 - **Tone**: energetic, adventurous, social — a mobile game, not a productivity app.
-- **Palette**: deep navy `#1A1F3C` base, amber/gold `#F5A623` primary accent, teal `#2DD4BF` secondary.
-- **Iconography**: quest/adventure — flags, compasses, stars, badges.
+- **Palette**: deep navy `#1A1F3C` base, amber/gold `#F5A623` primary accent, teal `#2DD4BF` secondary (`src/theme/colors.ts`).
+- **Typography**: Nunito (black weight) for display/headlines, Plus Jakarta Sans for body/UI text (`src/theme/fonts.ts`) — matches the Lovable prototype's `--font-display`/`--font-sans`, confirmed by inspecting its rendered CSS. Loaded once at the app root (`App.tsx`'s `useAppFonts`) before anything renders.
+- **Iconography**: quest/adventure — flags, compasses, stars, badges. Implemented with `lucide-react-native` (the same icon set the prototype uses), e.g. `src/screens/auth/QuestHeroIcon.tsx`.
 - Members are called "adventurers" in the UI; the domain term remains Member.
 
 ## Testing

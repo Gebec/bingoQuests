@@ -1,5 +1,6 @@
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useNavigation } from "@react-navigation/native";
+import { ChevronLeft } from "lucide-react-native";
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -9,11 +10,13 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { getAuthErrorMessage } from "../../auth/authErrors";
 import { supabase } from "../../lib/supabase";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
 import { colors } from "../../theme/colors";
+import { fonts } from "../../theme/fonts";
 
 export function SignUpScreen() {
   const navigation =
@@ -25,6 +28,7 @@ export function SignUpScreen() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const insets = useSafeAreaInsets();
 
   async function handleSubmit() {
     if (!displayName || !email || !password || !confirmPassword) {
@@ -70,7 +74,16 @@ export function SignUpScreen() {
 
   return (
     <View style={styles.container}>
+      <Pressable
+        style={[styles.backButton, { top: insets.top + 12 }]}
+        onPress={() => navigation.goBack()}
+        hitSlop={12}
+      >
+        <ChevronLeft size={24} color={colors.white} />
+      </Pressable>
+
       <Text style={styles.title}>Sign Up</Text>
+      <Text style={styles.subtitle}>Start your first quest.</Text>
 
       {error && <Text style={styles.error}>{error}</Text>}
       {info && <Text style={styles.info}>{info}</Text>}
@@ -144,17 +157,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     gap: 12,
   },
+  backButton: {
+    position: "absolute",
+    left: 16,
+    padding: 8,
+  },
   title: {
-    fontSize: 28,
-    fontWeight: "700",
+    fontFamily: fonts.display,
+    fontSize: 32,
     color: colors.white,
+  },
+  subtitle: {
+    fontFamily: fonts.body,
+    fontSize: 14,
+    color: colors.textMuted,
     marginBottom: 12,
   },
   error: {
+    fontFamily: fonts.bodySemiBold,
     color: colors.error,
     marginBottom: 4,
   },
   info: {
+    fontFamily: fonts.bodySemiBold,
     color: colors.teal,
     marginBottom: 4,
   },
@@ -164,29 +189,32 @@ const styles = StyleSheet.create({
     borderColor: colors.inputBorder,
     borderRadius: 12,
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 14,
     color: colors.white,
+    fontFamily: fonts.body,
     fontSize: 16,
   },
   submitButton: {
     backgroundColor: colors.amber,
     borderRadius: 12,
-    paddingVertical: 14,
+    height: 48,
     alignItems: "center",
+    justifyContent: "center",
     marginTop: 8,
   },
   submitButtonText: {
+    fontFamily: fonts.bodyExtraBold,
     fontSize: 16,
-    fontWeight: "700",
     color: colors.navy,
   },
   link: {
+    fontFamily: fonts.body,
     textAlign: "center",
     marginTop: 16,
     color: colors.textMuted,
   },
   linkEmphasis: {
+    fontFamily: fonts.bodySemiBold,
     color: colors.amber,
-    fontWeight: "600",
   },
 });
